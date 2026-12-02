@@ -1,0 +1,95 @@
+name: laravel-rust-uptime
+
+# The `app` profile runs the application itself: docker compose --profile app up --build
+x-app: &app
+    image: laravel-rust-uptime
+    build:
+        context: .
+        args:
+            VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-uptime-key}
+            VITE_REVERB_PORT: ${FORWARD_REVERB_PORT:-8080}
+    profiles: [app]
+    env_file:
+        - path: .env
+          required: false
+    # These win over .env, whose hosts point at the machine rather than the compose network.
+    environment:
+        APP_URL: http://localhost:${APP_PORT:-8000}
+        DATABASE_URL: postgres://postgres:password@postgres:5432/uptime
+        REDIS_URL: redis://redis:6379
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+        BROADCAST_CONNECTION: reverb
+        REVERB_APP_ID: ${REVERB_APP_ID:-uptime}
+        REVERB_APP_KEY: ${REVERB_APP_KEY:-uptime-key}
+        REVERB_APP_SECRET: ${REVERB_APP_SECRET:-uptime-secret}
+        REVERB_HOST: reverb
+        REVERB_PORT: 8080
+        REVERB_SCHEME: http
+    restart: unless-stopped
+    depends_on:
+        migrate:
+            condition: service_completed_successfully
+        redis:
+            condition: service_healthy
+
+services:
+    postgres:
+        image: postgres:18-alpine
+        environment:
+            POSTGRES_PASSWORD: password
+            POSTGRES_DB: uptime
+        ports:
+            - '${FORWARD_DB_PORT:-5432}:5432'
+        volumes:
+            - postgres:/var/lib/postgresql
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-U', 'postgres']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    redis:
+        image: redis:8-alpine
+        ports:
+            - '${FORWARD_REDIS_PORT:-6380}:6379'
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    jaeger:
+        image: jaegertracing/jaeger:2.23.0
+        ports:
+            - '${FORWARD_JAEGER_PORT:-16686}:16686'
+            - '${FORWARD_OTLP_PORT:-4318}:4318'
+
+    migrate:
+        <<: *app
+        command: [migrate, --force]
+        restart: 'no'
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    app:
+        <<: *app
+        ports:
+            - '${APP_PORT:-8000}:8000'
+
+    worker:
+        <<: *app
+        command: [queue:work]
+
+    scheduler:
+        <<: *app
+        command: [schedule:work]
+
+    reverb:
+        <<: *app
+        command: [reverb:start]
+        ports:
+            - '${FORWARD_REVERB_PORT:-8080}:8080'
+
+volumes:
+    postgres:

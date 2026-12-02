@@ -1,0 +1,9 @@
+{% extends "layouts.mail" %}
+
+{% block title %}{{ monitor_name }} recovered{% endblock %}
+
+{% block content %}
+    <h1 style="margin: 0 0 16px; font-size: 20px; color: #15803d;">{{ monitor_name }} is back up</h1>
+
+    <p style="margin: 0;"><a href="{{ monitor_url }}">{{ monitor_url }}</a> recovered after {{ down_minutes }} {% if down_minutes == 1 %}minute{% else %}minutes{% endif %} of downtime.</p>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "layouts.mail" %}
+
+{% block title %}{{ monitor_name }} is still down{% endblock %}
+
+{% block content %}
+    <h1 style="margin: 0 0 16px; font-size: 20px; color: #b91c1c;">{{ monitor_name }} is still down</h1>
+
+    <p style="margin: 0 0 8px;"><a href="{{ monitor_url }}">{{ monitor_url }}</a> has not been acknowledged, so this incident was escalated to level {{ level }}.</p>
+    <p style="margin: 0;">Cause: <strong>{{ cause }}</strong></p>
+{% endblock %}
